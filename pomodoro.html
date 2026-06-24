@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 番茄钟</title>
+<style>
+  *, *::before, *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  :root {
+    --work-color: #e74c3c;
+    --work-color-light: #ff6b6b;
+    --work-bg: #2d1a1a;
+    --break-color: #2ecc71;
+    --break-color-light: #51cf66;
+    --break-bg: #1a2d21;
+    --ring-bg: rgba(255,255,255,0.08);
+    --text-primary: #f0f0f0;
+    --text-secondary: #aaaaaa;
+    --btn-bg: rgba(255,255,255,0.1);
+    --btn-hover: rgba(255,255,255,0.18);
+    --transition-speed: 0.4s;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: #1a1a2e;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background var(--transition-speed) ease;
+  }
+
+  body.work-mode {
+    background: #1a1a2e;
+  }
+
+  body.break-mode {
+    background: #1a2e1f;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  /* ---- Timer Ring ---- */
+  .timer-wrapper {
+    position: relative;
+    width: 320px;
+    height: 320px;
+  }
+
+  .timer-ring {
+    transform: rotate(-90deg);
+    width: 320px;
+    height: 320px;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 10;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--work-color);
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.9s linear, stroke var(--transition-speed) ease;
+  }
+
+  body.break-mode .ring-progress {
+    stroke: var(--break-color);
+  }
+
+  .timer-display {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .time-text {
+    font-size: 4.8rem;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    letter-spacing: 4px;
+    transition: color var(--transition-speed) ease;
+  }
+
+  .status-label {
+    font-size: 0.95rem;
+    font-weight: 500;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 0.25rem 1rem;
+    border-radius: 20px;
+    background: rgba(231, 76, 60, 0.2);
+    color: var(--work-color-light);
+    transition: all var(--transition-speed) ease;
+  }
+
+  body.break-mode .status-label {
+    background: rgba(46, 204, 113, 0.2);
+    color: var(--break-color-light);
+  }
+
+  /* ---- Session Counter ---- */
+  .session-info {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+
+  .session-info span {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  /* ---- Controls ---- */
+  .controls {
+    display: flex;
+    gap: 1.2rem;
+    align-items: center;
+  }
+
+  .btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.2);
+    background: var(--btn-bg);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    color: var(--text-primary);
+    font-size: 1.3rem;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:hover {
+    background: var(--btn-hover);
+    border-color: rgba(255,255,255,0.35);
+    transform: scale(1.05);
+  }
+
+  .btn:active {
+    transform: scale(0.95);
+  }
+
+  .btn-start {
+    width: 72px;
+    height: 72px;
+    font-size: 1.6rem;
+  }
+
+  body.work-mode .btn-start {
+    border-color: rgba(231, 76, 60, 0.5);
+    background: rgba(231, 76, 60, 0.2);
+  }
+
+  body.work-mode .btn-start:hover {
+    background: rgba(231, 76, 60, 0.35);
+    border-color: var(--work-color);
+  }
+
+  body.break-mode .btn-start {
+    border-color: rgba(46, 204, 113, 0.5);
+    background: rgba(46, 204, 113, 0.2);
+  }
+
+  body.break-mode .btn-start:hover {
+    background: rgba(46, 204, 113, 0.35);
+    border-color: var(--break-color);
+  }
+
+  /* SVG icons inside buttons */
+  .btn svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+    pointer-events: none;
+  }
+
+  .btn-start svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* ---- Footer ---- */
+  .footer {
+    font-size: 0.75rem;
+    color: #555;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body class="work-mode">
+
+<div class="container">
+  <!-- Timer Ring -->
+  <div class="timer-wrapper">
+    <svg class="timer-ring" viewBox="0 0 320 320">
+      <circle class="ring-bg" cx="160" cy="160" r="150"/>
+      <circle class="ring-progress" id="ring" cx="160" cy="160" r="150"
+              stroke-dasharray="942.4778" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-display">
+      <div class="time-text" id="timeDisplay">25:00</div>
+      <div class="status-label" id="statusLabel">🍅 工作中</div>
+    </div>
+  </div>
+
+  <!-- Session Info -->
+  <div class="session-info">
+    已完成 <span id="sessionCount">0</span> 个番茄
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn" id="btnReset" title="重置">
+      <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+    </button>
+
+    <button class="btn btn-start" id="btnToggle" title="开始">
+      <svg id="iconPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <svg id="iconPause" viewBox="0 0 24 24" style="display:none"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+    </button>
+
+    <button class="btn" id="btnSkip" title="跳过">
+      <svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12h2V6h-2z"/></svg>
+    </button>
+  </div>
+
+  <div class="footer">按空格键 开始/暂停</div>
+</div>
+
+<script>
+  // ── Constants ──
+  const WORK_SECONDS = 25 * 60;   // 25 分钟
+  const BREAK_SECONDS = 5 * 60;   // 5 分钟
+  const CIRCUMFERENCE = 2 * Math.PI * 150; // ~942.4778
+
+  // ── State ──
+  let mode = 'work';            // 'work' | 'break'
+  let secondsLeft = WORK_SECONDS;
+  let totalSeconds = WORK_SECONDS;
+  let isRunning = false;
+  let intervalId = null;
+  let sessionCount = 0;
+
+  // ── DOM refs ──
+  const body = document.body;
+  const timeDisplay = document.getElementById('timeDisplay');
+  const statusLabel = document.getElementById('statusLabel');
+  const sessionCountEl = document.getElementById('sessionCount');
+  const ring = document.getElementById('ring');
+  const btnToggle = document.getElementById('btnToggle');
+  const btnReset = document.getElementById('btnReset');
+  const btnSkip = document.getElementById('btnSkip');
+  const iconPlay = document.getElementById('iconPlay');
+  const iconPause = document.getElementById('iconPause');
+
+  // ── Audio (Web Audio API) ──
+  let audioCtx = null;
+
+  function getAudioContext() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return audioCtx;
+  }
+
+  function playBeep(frequency, duration, type = 'sine') {
+    try {
+      const ctx = getAudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + duration);
+    } catch (e) {
+      // Silently fail if audio not supported
+    }
+  }
+
+  function playAlarm() {
+    // Three quick beeps
+    playBeep(880, 0.15, 'sine');
+    setTimeout(() => playBeep(880, 0.15, 'sine'), 200);
+    setTimeout(() => playBeep(1100, 0.4, 'sine'), 400);
+  }
+
+  // ── Notification ──
+  function notify(title, body) {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'granted') {
+      new Notification(title, { body, icon: '🍅' });
+    } else if (Notification.permission !== 'denied') {
+      Notification.requestPermission().then(perm => {
+        if (perm === 'granted') {
+          new Notification(title, { body, icon: '🍅' });
+        }
+      });
+    }
+  }
+
+  // Request notification permission on first user interaction
+  document.addEventListener('click', () => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }, { once: true });
+
+  // ── UI Updates ──
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function updateDisplay() {
+    timeDisplay.textContent = formatTime(secondsLeft);
+
+    // Update ring
+    const progress = secondsLeft / totalSeconds;
+    ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+
+    // Update document title
+    const emoji = mode === 'work' ? '🍅' : '☕';
+    document.title = `${formatTime(secondsLeft)} ${emoji} 番茄钟`;
+  }
+
+  function updateModeUI() {
+    if (mode === 'work') {
+      body.classList.remove('break-mode');
+      body.classList.add('work-mode');
+      statusLabel.textContent = '🍅 工作中';
+    } else {
+      body.classList.remove('work-mode');
+      body.classList.add('break-mode');
+      statusLabel.textContent = '☕ 休息中';
+    }
+  }
+
+  function updateToggleIcon() {
+    if (isRunning) {
+      iconPlay.style.display = 'none';
+      iconPause.style.display = 'block';
+      btnToggle.setAttribute('title', '暂停');
+    } else {
+      iconPlay.style.display = 'block';
+      iconPause.style.display = 'none';
+      btnToggle.setAttribute('title', mode === 'work' ? '开始工作' : '开始休息');
+    }
+  }
+
+  function refreshUI() {
+    updateDisplay();
+    updateModeUI();
+    updateToggleIcon();
+  }
+
+  // ── Timer Logic ──
+  function tick() {
+    if (secondsLeft <= 0) {
+      completeSession();
+      return;
+    }
+    secondsLeft--;
+    updateDisplay();
+  }
+
+  function completeSession() {
+    clearInterval(intervalId);
+    intervalId = null;
+    isRunning = false;
+
+    playAlarm();
+
+    if (mode === 'work') {
+      sessionCount++;
+      sessionCountEl.textContent = sessionCount;
+      notify('🍅 番茄钟完成！', `太棒了！已完成 ${sessionCount} 个番茄。休息一下吧~`);
+      switchToBreak();
+    } else {
+      notify('☕ 休息结束！', '准备开始下一个番茄钟吧！');
+      switchToWork();
+    }
+
+    // Auto-start the next session
+    startTimer();
+  }
+
+  function switchToWork() {
+    mode = 'work';
+    secondsLeft = WORK_SECONDS;
+    totalSeconds = WORK_SECONDS;
+  }
+
+  function switchToBreak() {
+    mode = 'break';
+    secondsLeft = BREAK_SECONDS;
+    totalSeconds = BREAK_SECONDS;
+  }
+
+  function startTimer() {
+    isRunning = true;
+    updateToggleIcon();
+    updateModeUI();
+    updateDisplay();
+    intervalId = setInterval(tick, 1000);
+  }
+
+  function pauseTimer() {
+    clearInterval(intervalId);
+    intervalId = null;
+    isRunning = false;
+    updateToggleIcon();
+  }
+
+  function resetTimer() {
+    pauseTimer();
+    secondsLeft = mode === 'work' ? WORK_SECONDS : BREAK_SECONDS;
+    totalSeconds = secondsLeft;
+    updateDisplay();
+  }
+
+  function skipSession() {
+    pauseTimer();
+    if (mode === 'work') {
+      // Skip work → go to break
+      notify('🍅 跳过工作', '直接进入休息时间~');
+      switchToBreak();
+    } else {
+      // Skip break → go to work
+      notify('☕ 跳过休息', '直接开始下一个番茄钟！');
+      switchToWork();
+    }
+    updateModeUI();
+    updateDisplay();
+    updateToggleIcon();
+  }
+
+  // ── Event Handlers ──
+  btnToggle.addEventListener('click', () => {
+    if (isRunning) {
+      pauseTimer();
+    } else {
+      startTimer();
+    }
+  });
+
+  btnReset.addEventListener('click', resetTimer);
+  btnSkip.addEventListener('click', skipSession);
+
+  // Keyboard shortcut: Space to toggle
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && e.target === document.body) {
+      e.preventDefault();
+      if (isRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    }
+  });
+
+  // ── Init ──
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = '0';
+  refreshUI();
+</script>
+</body>
+</html>
